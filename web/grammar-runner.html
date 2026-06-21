@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GrammarLand — یادگیری گرامر انگلیسی</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0d1117;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;overflow:hidden;touch-action:none;font-family:'Segoe UI',Tahoma,Arial,sans-serif;}
+canvas{display:block;border-radius:12px;box-shadow:0 0 50px rgba(80,160,255,0.3);}
+#info{color:#4a8;font-size:13px;margin-top:8px;text-align:center;direction:rtl;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info">کلید‌های ۱ ۲ ۳ برای پاسخ | SPACE یا ↑ برای پریدن | کلیک/لمس هم کار می‌کند</div>
+<script>
+'use strict';
+
+// ─── GRAMMAR DATABASE ────────────────────────────────────────────────────────
+const CHAPTERS = [
+ {title:"Articles",fa:"حروف تعریف",desc:"a / an / the",bg:["#0f2744","#1a5276"],gr:"#1e7a3e",
+  q:[
+   {s:"I eat ___ apple every day.",o:["a","an","the"],a:1,h:"قبل از صدای مصوت: an"},
+   {s:"She is ___ nurse.",o:["a","an","the"],a:0,h:"قبل از صدای بی‌صدا: a"},
+   {s:"___ sun rises in the east.",o:["A","An","The"],a:2,h:"منحصر به فرد: The"},
+   {s:"He plays ___ piano.",o:["a","the","an"],a:1,h:"آلات موسیقی: the"},
+   {s:"I saw ___ elephant at the zoo.",o:["a","an","the"],a:1,h:"'Elephant' → صدای مصوت: an"},
+   {s:"___ man called for you.",o:["The","A","An"],a:1,h:"اولین ذکر: a"},
+   {s:"She is ___ honest person.",o:["a","an","the"],a:1,h:"'Honest' با /ɒ/ شروع می‌شود: an"},
+   {s:"We visited ___ Eiffel Tower.",o:["a","an","the"],a:2,h:"بناهای مشهور: the"},
+   {s:"I need ___ umbrella.",o:["a","an","the"],a:1,h:"'Umbrella' → صدای مصوت: an"},
+   {s:"He is ___ university student.",o:["a","an","the"],a:0,h:"'University' با /j/ شروع می‌شود: a"},
+  ]},
+ {title:"Pronouns",fa:"ضمایر",desc:"he/she/they/me/him/her",bg:["#1a0a3d","#4a1a7a"],gr:"#6b3000",
+  q:[
+   {s:"___ is my best friend. (male)",o:["Him","He","His"],a:1,h:"فاعل مذکر: He"},
+   {s:"Give this book to ___. (female)",o:["she","her","hers"],a:1,h:"مفعول مونث: her"},
+   {s:"This is ___ car. (mine)",o:["I","me","my"],a:2,h:"ملکی اول شخص: my"},
+   {s:"___ are students. (we)",o:["We","Us","Our"],a:0,h:"فاعل جمع: We"},
+   {s:"I spoke to ___. (them)",o:["they","them","their"],a:1,h:"مفعول جمع: them"},
+   {s:"___ speaks English well. (she)",o:["Her","She","Hers"],a:1,h:"فاعل مونث: She"},
+   {s:"This bag belongs to ___. (him)",o:["he","his","him"],a:2,h:"مفعول مذکر: him"},
+   {s:"___ name is Alex. (possessive, I)",o:["I","My","Me"],a:1,h:"ملکی اول شخص: My"},
+   {s:"Can you help ___? (me)",o:["I","my","me"],a:2,h:"مفعول اول شخص: me"},
+   {s:"___ finished the project. (plural)",o:["Them","Their","They"],a:2,h:"فاعل جمع: They"},
+  ]},
+ {title:"Present Simple",fa:"حال ساده",desc:"I work / She works / Do they?",bg:["#0a2a0a","#1a4a1a"],gr:"#2d5a00",
+  q:[
+   {s:"She ___ coffee every morning.",o:["drink","drinks","drinking"],a:1,h:"سوم شخص مفرد: +s"},
+   {s:"They ___ football on Sundays.",o:["plays","play","is playing"],a:1,h:"جمع: بدون s"},
+   {s:"He ___ live in Paris.",o:["don't","doesn't","isn't"],a:1,h:"منفی سوم مفرد: doesn't"},
+   {s:"___ she speak French?",o:["Do","Does","Is"],a:1,h:"سوال سوم مفرد: Does"},
+   {s:"Water ___ at 100°C.",o:["boil","boils","is boiling"],a:1,h:"حقیقت علمی: حال ساده"},
+   {s:"We ___ go by bus.",o:["doesn't","don't","aren't"],a:1,h:"منفی جمع: don't"},
+   {s:"The train ___ at 9 AM.",o:["arrive","arrives","arriving"],a:1,h:"برنامه ثابت: حال ساده"},
+   {s:"___ you like pizza?",o:["Do","Does","Are"],a:0,h:"سوال اول شخص: Do"},
+   {s:"He always ___ late.",o:["come","comes","coming"],a:1,h:"سوم مفرد: +s → comes"},
+   {s:"She ___ work on weekends.",o:["don't","doesn't","isn't"],a:1,h:"منفی سوم مفرد: doesn't"},
+  ]},
+ {title:"Past Simple",fa:"گذشته ساده",desc:"I worked / She went / Did he?",bg:["#1a0530","#3d1060"],gr:"#5a0000",
+  q:[
+   {s:"She ___ to school yesterday.",o:["go","went","gone"],a:1,h:"go → went (بی‌قاعده)"},
+   {s:"They ___ a movie last night.",o:["watch","watched","watching"],a:1,h:"منظم: +ed"},
+   {s:"He ___ finish his work.",o:["didn't","doesn't","wasn't"],a:0,h:"منفی گذشته: didn't"},
+   {s:"___ you see the news?",o:["Did","Do","Were"],a:0,h:"سوال گذشته: Did"},
+   {s:"I ___ very tired last night.",o:["am","was","were"],a:1,h:"گذشته I: was"},
+   {s:"We ___ shopping yesterday.",o:["go","went","have gone"],a:1,h:"go → went"},
+   {s:"She did ___ come.",o:["no","not","none"],a:1,h:"did + not: didn't"},
+   {s:"They ___ at home last night.",o:["wasn't","weren't","haven't"],a:1,h:"گذشته they: weren't"},
+   {s:"He ___ the door when he left.",o:["lock","locked","has locked"],a:1,h:"منظم گذشته: +ed"},
+   {s:"___ it rain yesterday?",o:["Did","Does","Was"],a:0,h:"سوال گذشته: Did"},
+  ]},
+ {title:"Present Continuous",fa:"حال استمراری",desc:"I am working / She is running",bg:["#002233","#004455"],gr:"#006644",
+  q:[
+   {s:"She ___ right now.",o:["sings","singing","is singing"],a:2,h:"همین الان: is + V-ing"},
+   {s:"They ___ a meeting now.",o:["having","are having","have"],a:1,h:"are + having"},
+   {s:"I ___ to music.",o:["listen","listening","am listening"],a:2,h:"am + V-ing"},
+   {s:"He ___ TV at the moment.",o:["watches","is watching","watch"],a:1,h:"is + watching"},
+   {s:"___ you reading now?",o:["Are","Do","Is"],a:0,h:"سوال حال استمراری: Are"},
+   {s:"We ___ dinner right now.",o:["cook","cooking","are cooking"],a:2,h:"are + cooking"},
+   {s:"She ___ her phone.",o:["using","uses","is using"],a:2,h:"is + using"},
+   {s:"Look! It ___.",o:["rain","rains","is raining"],a:2,h:"همین لحظه: is raining"},
+   {s:"They ___ basketball now.",o:["play","plays","are playing"],a:2,h:"are + playing"},
+   {s:"I ___ a report this week.",o:["writing","am writing","write"],a:1,h:"am + writing"},
+  ]},
+ {title:"Future Tenses",fa:"آینده",desc:"will / going to / present continuous",bg:["#000022","#000055"],gr:"#1a1a5a",
+  q:[
+   {s:"I ___ help you with that.",o:["will","am going","going to"],a:0,h:"تصمیم آنی: will"},
+   {s:"She ___ become a doctor. (plan)",o:["will","is going to","going"],a:1,h:"برنامه قبلی: going to"},
+   {s:"Look at those clouds! It ___ rain.",o:["will","is going to","goes to"],a:1,h:"شواهد واضح: going to"},
+   {s:"___ you be there tomorrow?",o:["Will","Are","Do"],a:0,h:"سوال will"},
+   {s:"I think he ___ pass the exam.",o:["is going to","will","shall"],a:1,h:"پیش‌بینی: will"},
+   {s:"They ___ a party next week. (arranged)",o:["have","are having","will have"],a:1,h:"برنامه مشخص: present continuous"},
+   {s:"I promise I ___ call you.",o:["am going to","will","shall"],a:1,h:"وعده: will"},
+   {s:"She ___ visit us tomorrow. (decided)",o:["is going to","will going","going"],a:0,h:"تصمیم قبلی: going to"},
+   {s:"Don't worry, I ___ do it.",o:["am going to","will","shall"],a:1,h:"تصمیم فوری: will"},
+   {s:"The flight ___ at 6 AM. (schedule)",o:["leaves","is leaving","will leave"],a:0,h:"برنامه ثابت: present simple"},
+  ]},
+ {title:"Prepositions",fa:"حروف اضافه",desc:"in / on / at / by / for / since",bg:["#2a1500","#5a3000"],gr:"#8b6000",
+  q:[
+   {s:"She was born ___ 1995.",o:["in","on","at"],a:0,h:"سال: in"},
+   {s:"The meeting is ___ Monday.",o:["in","on","at"],a:1,h:"روز هفته: on"},
+   {s:"We meet ___ noon.",o:["in","on","at"],a:2,h:"زمان مشخص: at"},
+   {s:"The book is ___ the table.",o:["on","in","at"],a:0,h:"روی سطح: on"},
+   {s:"He lives ___ New York.",o:["in","at","on"],a:0,h:"شهر/کشور: in"},
+   {s:"She's been here ___ 3 hours.",o:["since","for","from"],a:1,h:"مدت: for"},
+   {s:"I've waited ___ this morning.",o:["since","for","from"],a:0,h:"نقطه شروع: since"},
+   {s:"The cat is ___ the box.",o:["in","on","under"],a:2,h:"زیر: under"},
+   {s:"She arrived ___ the airport.",o:["in","at","on"],a:1,h:"مکان خاص: at"},
+   {s:"We traveled ___ train.",o:["by","on","with"],a:0,h:"وسیله نقلیه: by"},
+  ]},
+ {title:"Modal Verbs",fa:"افعال وجهی",desc:"can / must / should / might / could",bg:["#0a0a40","#1a1a70"],gr:"#2a2a5a",
+  q:[
+   {s:"She ___ swim very well.",o:["can","must","shall"],a:0,h:"توانایی: can"},
+   {s:"You ___ eat more vegetables.",o:["might","should","would"],a:1,h:"توصیه: should"},
+   {s:"Take an umbrella. It ___ rain.",o:["must","might","can"],a:1,h:"احتمال: might"},
+   {s:"Students ___ wear uniforms here.",o:["might","should","must"],a:2,h:"اجبار: must"},
+   {s:"___ I use your phone?",o:["Must","Can","Shall"],a:1,h:"اجازه: Can"},
+   {s:"You ___ smoke — it's forbidden!",o:["shouldn't","mustn't","mightn't"],a:1,h:"ممنوعیت: mustn't"},
+   {s:"He worked 12 hours — he ___ be tired.",o:["can","might","must"],a:2,h:"استنتاج منطقی: must"},
+   {s:"___ you help me, please?",o:["Must","Could","Shall"],a:1,h:"درخواست مودبانه: Could"},
+   {s:"I ___ have called you earlier, sorry.",o:["must","might","should"],a:2,h:"انتقاد از گذشته: should"},
+   {s:"She ___ come or she might not.",o:["must","might","could"],a:1,h:"عدم قطعیت: might"},
+  ]},
+ {title:"Comparatives & Superlatives",fa:"مقایسه",desc:"-er / -est / more / most",bg:["#2a0800","#5a1500"],gr:"#8b4000",
+  q:[
+   {s:"She is ___ than her sister.",o:["tall","taller","tallest"],a:1,h:"مقایسه دو چیز: -er"},
+   {s:"He is the ___ in the class.",o:["smart","smarter","smartest"],a:2,h:"بهترین در گروه: -est"},
+   {s:"This is ___ expensive than that.",o:["more","most","much"],a:0,h:"صفت بلند مقایسه‌ای: more"},
+   {s:"She runs ___ than me.",o:["fast","faster","fastest"],a:1,h:"قید مقایسه‌ای: faster"},
+   {s:"This is the ___ movie I've seen.",o:["bad","worse","worst"],a:2,h:"بدترین: worst"},
+   {s:"He is ___ careful than before.",o:["more","most","much"],a:0,h:"صفت بلند مقایسه‌ای: more"},
+   {s:"My phone is ___ than yours.",o:["cheap","cheaper","cheapest"],a:1,h:"مقایسه دو: cheaper"},
+   {s:"She is the ___ dancer here.",o:["good","better","best"],a:2,h:"بهترین: best"},
+   {s:"Today is ___ than yesterday.",o:["hot","hotter","hottest"],a:1,h:"صفت کوتاه مقایسه‌ای: hotter"},
+   {s:"This is the ___ book in the store.",o:["long","longer","longest"],a:2,h:"طولانی‌ترین: longest"},
+  ]},
+ {title:"Present Perfect",fa:"حال کامل",desc:"have/has + past participle",bg:["#002200","#004400"],gr:"#003300",
+  q:[
+   {s:"She ___ to Paris twice.",o:["has been","went","goes"],a:0,h:"تجربه: have/has + been"},
+   {s:"I ___ my keys!",o:["lost","have lost","lose"],a:1,h:"نتیجه فعلی: have lost"},
+   {s:"Have you ever ___ sushi?",o:["eat","ate","eaten"],a:2,h:"سوم شکل فعل: eaten"},
+   {s:"He ___ here for 5 years.",o:["lived","has lived","lives"],a:1,h:"از گذشته تا الان: has lived"},
+   {s:"They ___ their homework yet.",o:["didn't finish","haven't finished","don't finish"],a:1,h:"با yet: haven't finished"},
+   {s:"I ___ this movie before.",o:["saw","have seen","seen"],a:1,h:"تجربه قبلی: have seen"},
+   {s:"___ you ever been to London?",o:["Did","Have","Were"],a:1,h:"سوال حال کامل: Have"},
+   {s:"She has just ___.",o:["arrive","arrived","arriving"],a:1,h:"با just: has just + V3"},
+   {s:"I've known her ___ we were kids.",o:["since","for","from"],a:0,h:"از نقطه زمانی: since"},
+   {s:"He ___ three cups of tea today.",o:["drunk","has drunk","drank"],a:1,h:"امروز (ادامه): has drunk"},
+  ]},
+];
+
+// ─── AUDIO ───────────────────────────────────────────────────────────────────
+let ACtx = null;
+function initAudio(){if(!ACtx)ACtx=new(window.AudioContext||window.webkitAudioContext)();}
+function beep(freq,dur,type='sine',vol=0.25){
+  if(!ACtx)return;
+  const o=ACtx.createOscillator(),g=ACtx.createGain();
+  o.connect(g);g.connect(ACtx.destination);
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,ACtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ACtx.currentTime+dur);
+  o.start();o.stop(ACtx.currentTime+dur);
+}
+function sndCorrect(){beep(523,.08);setTimeout(()=>beep(659,.08),90);setTimeout(()=>beep(784,.18),180);}
+function sndWrong(){beep(180,.25,'sawtooth',.2);setTimeout(()=>beep(140,.25,'sawtooth',.2),200);}
+function sndJump(){beep(350,.05);setTimeout(()=>beep(550,.05),50);}
+function sndLevelUp(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*130));}
+function sndStep(){beep(120+Math.random()*30,.03,'triangle',.07);}
+
+// ─── CANVAS SETUP ────────────────────────────────────────────────────────────
+const cv=document.getElementById('c');
+const cx=cv.getContext('2d');
+const W=800,H=400;
+cv.width=W;cv.height=H;
+
+// Scale canvas to fit screen
+function resize(){
+  const s=Math.min(window.innerWidth/W,window.innerHeight/(H+40));
+  cv.style.width=W*s+'px';cv.style.height=H*s+'px';
+}
+resize();window.addEventListener('resize',resize);
+
+// ─── GAME STATE ──────────────────────────────────────────────────────────────
+const ST={MENU:0,PLAYING:1,QUESTION:2,FEEDBACK:3,LEVELUP:4,GAMEOVER:5,COMPLETE:6};
+
+const G={
+  st:ST.MENU,
+  score:0,lives:3,best:0,
+  ch:0,qi:0,combo:0,
+  frame:0,
+  // player
+  p:{x:120,y:0,vy:0,w:34,h:46,ground:true,anim:0,atimer:0,inv:0,hurt:0,cel:0},
+  // world
+  GY:300, spd:4.5,
+  // obstacles
+  obs:[],nextObs:180,
+  // particles
+  parts:[],
+  // parallax
+  bx:0,cx2:0,hx:0,
+  // question state
+  curQ:null,fb:null,fbTimer:0,
+  // ui
+  luTimer:0,goTimer:0,
+  menuChapter:0,
+  // clouds
+  clouds:[
+    {x:200,y:60,w:120,s:0.4},
+    {x:500,y:40,w:90,s:0.3},
+    {x:700,y:80,w:140,s:0.5},
+    {x:50,y:30,w:80,s:0.25},
+  ],
+  hills:[
+    {x:0,y:200,w:200,h:100,s:0.8},
+    {x:220,y:220,w:160,h:80,s:0.8},
+    {x:450,y:190,w:220,h:120,s:0.8},
+    {x:680,y:210,w:180,h:90,s:0.8},
+  ],
+  stars: Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*180,b:Math.random()})),
+};
+
+function chapterData(){return CHAPTERS[G.ch];}
+function currentQ(){return chapterData().q[G.qi];}
+
+// ─── PARTICLES ───────────────────────────────────────────────────────────────
+function spawnParticles(x,y,color,n=12){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,s=1+Math.random()*4;
+    G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:1,color,size:3+Math.random()*4});
+  }
+}
+function updateParticles(){
+  G.parts=G.parts.filter(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.life-=0.03;
+    return p.life>0;
+  });
+}
+function drawParticles(){
+  G.parts.forEach(p=>{
+    cx.globalAlpha=p.life;
+    cx.fillStyle=p.color;
+    cx.beginPath();cx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);cx.fill();
+  });
+  cx.globalAlpha=1;
+}
+
+// ─── BACKGROUND ──────────────────────────────────────────────────────────────
+function drawBG(){
+  const cd=chapterData();
+  const [c1,c2]=G.st===ST.MENU?["#0d1b2a","#1a3a5c"]:cd.bg;
+  const gr=cx.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,c1);gr.addColorStop(1,c2);
+  cx.fillStyle=gr;cx.fillRect(0,0,W,H);
+
+  // Stars (visible at night chapters or menu)
+  if(G.ch>=5||G.st===ST.MENU){
+    G.stars.forEach(s=>{
+      s.b+=0.02;
+      const a=0.4+0.4*Math.abs(Math.sin(s.b));
+      cx.globalAlpha=a;
+      cx.fillStyle='#fff';
+      cx.fillRect(s.x,s.y,1.5,1.5);
+    });
+    cx.globalAlpha=1;
+  }
+
+  // Clouds
+  G.clouds.forEach(cl=>{
+    cx.globalAlpha=0.25;
+    cx.fillStyle='#ffffff';
+    drawCloud(cl.x+G.cx2*cl.s,cl.y,cl.w);
+    if(cl.x+G.cx2*cl.s>W+150){cl.x-=W+300;}
+  });
+  cx.globalAlpha=1;
+
+  // Hills
+  const hillColor=G.st===ST.MENU?"#1a4a2a":cd.gr;
+  const hc=lighten(hillColor,40);
+  G.hills.forEach(h=>{
+    cx.fillStyle=hc;
+    const hx=(h.x+G.hx*h.s)%W;
+    drawHill(hx,h.y,h.w,h.h);
+    drawHill(hx-W,h.y,h.w,h.h);
+    drawHill(hx+W,h.y,h.w,h.h);
+  });
+
+  // Ground
+  const gc=G.st===ST.MENU?"#1e5c2e":cd.gr;
+  cx.fillStyle=gc;
+  cx.fillRect(0,G.GY,W,H-G.GY);
+  cx.fillStyle=lighten(gc,25);
+  cx.fillRect(0,G.GY,W,8);
+}
+
+function drawCloud(x,y,w){
+  cx.beginPath();
+  cx.arc(x+w*0.3,y,w*0.22,0,Math.PI*2);
+  cx.arc(x+w*0.55,y-w*0.08,w*0.28,0,Math.PI*2);
+  cx.arc(x+w*0.78,y,w*0.2,0,Math.PI*2);
+  cx.arc(x+w*0.5,y+w*0.1,w*0.25,0,Math.PI*2);
+  cx.fill();
+}
+
+function drawHill(x,y,w,h){
+  cx.beginPath();
+  cx.moveTo(x,G.GY);
+  cx.quadraticCurveTo(x+w/2,y-h,x+w,G.GY);
+  cx.closePath();cx.fill();
+}
+
+function lighten(hex,amt){
+  let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  r=Math.min(255,r+amt);g=Math.min(255,g+amt);b=Math.min(255,b+amt);
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+// ─── PLAYER ──────────────────────────────────────────────────────────────────
+function drawPlayer(){
+  const p=G.p;
+  const x=p.x-p.w/2, y=p.y-p.h;
+  if(p.inv>0&&Math.floor(G.frame/4)%2===0){cx.globalAlpha=0.35;}
+  const hurt=p.hurt>0;
+  const cel=p.cel>0;
+
+  // Shadow
+  cx.globalAlpha*=0.3;cx.fillStyle='#000';
+  cx.beginPath();cx.ellipse(p.x,G.GY+2,18,5,0,0,Math.PI*2);cx.fill();
+  cx.globalAlpha=p.inv>0&&Math.floor(G.frame/4)%2===0?0.35:1;
+
+  // Legs animation
+  const lOff=p.ground?(p.anim===0?6:-6):0;
+  cx.fillStyle=hurt?'#ff6666':cel?'#ffdd44':'#2255bb';
+  cx.fillRect(x+6,y+p.h-14,10,14+lOff);
+  cx.fillRect(x+18,y+p.h-14,10,14-lOff);
+  // Shoes
+  cx.fillStyle='#111';
+  cx.fillRect(x+4,y+p.h-4+lOff,14,6);
+  cx.fillRect(x+16,y+p.h-4-lOff,14,6);
+
+  // Body
+  cx.fillStyle=hurt?'#ff4444':cel?'#ffd700':'#3366dd';
+  roundRect(x+4,y+14,p.w-8,p.h-28,5);cx.fill();
+  // Collar
+  cx.fillStyle=hurt?'#ff8888':'#5588ff';
+  cx.fillRect(x+10,y+14,p.w-20,6);
+
+  // Backpack
+  cx.fillStyle='#cc4400';
+  roundRect(x,y+16,7,18,3);cx.fill();
+  cx.fillStyle='#ff6600';
+  cx.fillRect(x+1,y+18,5,3);
+
+  // Head
+  cx.fillStyle='#ffd0a0';
+  cx.beginPath();cx.arc(p.x,y+10,11,0,Math.PI*2);cx.fill();
+  // Hair
+  cx.fillStyle='#3a1a00';
+  cx.beginPath();cx.arc(p.x,y+6,11,Math.PI*1.15,Math.PI*2.05);cx.fill();
+  cx.fillRect(p.x-11,y+5,22,5);
+
+  // Eyes
+  const eyeY=y+(cel?8:9);
+  if(hurt){
+    cx.strokeStyle='#333';cx.lineWidth=2;
+    cx.beginPath();cx.moveTo(p.x-6,eyeY-2);cx.lineTo(p.x-3,eyeY+1);cx.moveTo(p.x-3,eyeY-2);cx.lineTo(p.x-6,eyeY+1);cx.stroke();
+    cx.beginPath();cx.moveTo(p.x+3,eyeY-2);cx.lineTo(p.x+6,eyeY+1);cx.moveTo(p.x+6,eyeY-2);cx.lineTo(p.x+3,eyeY+1);cx.stroke();
+  } else if(cel){
+    cx.fillStyle='#333';
+    cx.beginPath();cx.arc(p.x-4,eyeY,3,0,Math.PI,false);cx.fill();
+    cx.beginPath();cx.arc(p.x+4,eyeY,3,0,Math.PI,false);cx.fill();
+  } else {
+    cx.fillStyle='#333';
+    cx.beginPath();cx.arc(p.x-4,eyeY,2.5,0,Math.PI*2);cx.fill();
+    cx.beginPath();cx.arc(p.x+4,eyeY,2.5,0,Math.PI*2);cx.fill();
+    cx.fillStyle='#fff';
+    cx.beginPath();cx.arc(p.x-3,eyeY-0.5,0.8,0,Math.PI*2);cx.fill();
+    cx.beginPath();cx.arc(p.x+5,eyeY-0.5,0.8,0,Math.PI*2);cx.fill();
+  }
+
+  // Smile
+  if(!hurt){
+    cx.strokeStyle='#8b4513';cx.lineWidth=1.5;
+    cx.beginPath();
+    cx.arc(p.x,y+12,4,cel?0.1:0.3,cel?Math.PI-0.1:Math.PI-0.3);
+    cx.stroke();
+  }
+
+  cx.globalAlpha=1;
+}
+
+// ─── OBSTACLES ───────────────────────────────────────────────────────────────
+function drawObs(){
+  G.obs.forEach(o=>{
+    const pulse=0.08*Math.sin(G.frame*0.12);
+    // Glow
+    cx.shadowColor='#88ccff';cx.shadowBlur=12+pulse*60;
+    // Block
+    const grad=cx.createLinearGradient(o.x,o.y,o.x,o.y+o.h);
+    grad.addColorStop(0,'#1a4a8a');grad.addColorStop(1,'#0a2255');
+    cx.fillStyle=grad;
+    roundRect(o.x,o.y,o.w,o.h,8);cx.fill();
+    // Border
+    cx.strokeStyle=`rgba(100,180,255,${0.7+pulse})`;cx.lineWidth=2;
+    roundRect(o.x,o.y,o.w,o.h,8);cx.stroke();
+    cx.shadowBlur=0;
+    // "?" icon
+    cx.fillStyle='#88ccff';
+    cx.font='bold 28px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText('?',o.x+o.w/2,o.y+o.h/2);
+  });
+}
+
+// ─── QUESTION UI ─────────────────────────────────────────────────────────────
+function drawQuestion(){
+  const q=G.curQ;if(!q)return;
+  // Dim overlay
+  cx.fillStyle='rgba(0,0,0,0.55)';cx.fillRect(0,0,W,H);
+
+  // Card
+  const cw=680,ch=200,cx2=(W-cw)/2,cy2=20;
+  cx.shadowColor='#4488ff';cx.shadowBlur=25;
+  cx.fillStyle='#0d1f3c';
+  roundRect(cx2,cy2,cw,ch,14);cx.fill();
+  cx.strokeStyle='#3366cc';cx.lineWidth=2;
+  roundRect(cx2,cy2,cw,ch,14);cx.stroke();
+  cx.shadowBlur=0;
+
+  // Chapter label
+  cx.fillStyle='#5599ff';cx.font='bold 13px Segoe UI';cx.textAlign='left';cx.textBaseline='top';
+  cx.fillText(`📚 فصل ${G.ch+1}: ${chapterData().fa}`,cx2+16,cy2+12);
+
+  // Question
+  cx.fillStyle='#e8f0ff';cx.font='bold 20px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  wrapText(q.s,W/2,cy2+75,cw-40,26);
+
+  // Options
+  const optColors=['#1a3a6a','#1a4a2a','#4a1a2a'];
+  const optHL=['#2255aa','#1e7a3e','#8b2020'];
+  const labels=['1','2','3'];
+  const ow=170,oh=40,gap=20;
+  const startX=(W-(ow*3+gap*2))/2;
+  q.o.forEach((opt,i)=>{
+    const ox=startX+i*(ow+gap), oy=cy2+130;
+    const highlight=(G.fb&&G.fb.sel===i);
+    const isAns=(G.fb&&i===q.a);
+    cx.fillStyle=G.fb?(isAns?'#1e7a3e':(highlight?'#6a0000':optColors[i])):optColors[i];
+    roundRect(ox,oy,ow,oh,8);cx.fill();
+    cx.strokeStyle=G.fb?(isAns?'#44ff88':(highlight?'#ff4444':optHL[i])):optHL[i];
+    cx.lineWidth=2;roundRect(ox,oy,ow,oh,8);cx.stroke();
+    cx.fillStyle='#ffffff';cx.font='bold 15px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(`${labels[i]}.  ${opt}`,ox+ow/2,oy+oh/2);
+  });
+
+  // Feedback message
+  if(G.fb){
+    const correct=G.fb.sel===q.a;
+    cx.fillStyle=correct?'#44ff88':'#ff5555';
+    cx.font='bold 16px Segoe UI';cx.textAlign='center';cx.textBaseline='bottom';
+    cx.fillText(correct?'✓ درست! Correct!':'✗ اشتباه! Wrong!',W/2,cy2+ch-6);
+    // Hint
+    if(!correct){
+      cx.fillStyle='#aabbff';cx.font='13px Segoe UI';
+      cx.fillText('💡 '+q.h,W/2,cy2+ch+20);
+    }
+  } else {
+    cx.fillStyle='#6688aa';cx.font='13px Segoe UI';cx.textAlign='center';cx.textBaseline='bottom';
+    cx.fillText('کلید ۱ ۲ ۳ را بزن یا روی گزینه کلیک کن',W/2,cy2+ch-6);
+  }
+}
+
+function wrapText(text,x,y,maxW,lineH){
+  const words=text.split(' ');let line='';const lines=[];
+  words.forEach(w=>{
+    const test=line+(line?' ':'')+w;
+    if(cx.measureText(test).width>maxW&&line!==''){lines.push(line);line=w;}
+    else line=test;
+  });
+  lines.push(line);
+  lines.forEach((l,i)=>cx.fillText(l,x,y+(i-(lines.length-1)/2)*lineH));
+}
+
+// ─── HUD ─────────────────────────────────────────────────────────────────────
+function drawHUD(){
+  // Left: chapter info
+  cx.fillStyle='rgba(0,0,0,0.4)';roundRect(8,8,210,50,8);cx.fill();
+  cx.fillStyle='#88aaff';cx.font='bold 13px Segoe UI';cx.textAlign='left';cx.textBaseline='top';
+  cx.fillText(`فصل ${G.ch+1}/10: ${chapterData().fa}`,16,14);
+  cx.fillStyle='#5577cc';cx.font='12px Segoe UI';
+  cx.fillText(chapterData().desc,16,32);
+
+  // Progress bar
+  const pw=180,px2=16,py2=46,ph=6;
+  cx.fillStyle='#112244';roundRect(px2,py2,pw,ph,3);cx.fill();
+  cx.fillStyle='#4488ff';roundRect(px2,py2,pw*(G.qi/10),ph,3);cx.fill();
+
+  // Center: score
+  cx.fillStyle='rgba(0,0,0,0.4)';roundRect(W/2-70,8,140,40,8);cx.fill();
+  cx.fillStyle='#ffdd44';cx.font='bold 22px Segoe UI';cx.textAlign='center';cx.textBaseline='top';
+  cx.fillText(G.score,W/2,12);
+  if(G.combo>1){
+    cx.fillStyle='#ff8844';cx.font='bold 13px Segoe UI';
+    cx.fillText(`combo ×${G.combo}`,W/2,35);
+  }
+
+  // Right: lives
+  cx.fillStyle='rgba(0,0,0,0.4)';roundRect(W-100,8,90,40,8);cx.fill();
+  cx.textAlign='right';cx.textBaseline='top';cx.font='22px Segoe UI';
+  for(let i=0;i<3;i++){
+    cx.fillStyle=i<G.lives?'#ff4466':'#333344';
+    cx.fillText('♥',W-12-i*26,13);
+  }
+
+  // Speed indicator
+  cx.fillStyle='#334455';cx.font='11px Segoe UI';cx.textAlign='right';cx.textBaseline='bottom';
+  cx.fillText(`سرعت: ${(G.spd/4.5*100)|0}%`,W-10,H-6);
+}
+
+// ─── MENU ────────────────────────────────────────────────────────────────────
+function drawMenu(){
+  // Title
+  cx.shadowColor='#4488ff';cx.shadowBlur=30;
+  cx.fillStyle='#66aaff';cx.font='bold 48px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('GrammarLand',W/2,70);
+  cx.shadowBlur=0;
+  cx.fillStyle='#aaccff';cx.font='20px Segoe UI';
+  cx.fillText('یادگیری کامل گرامر انگلیسی',W/2,110);
+
+  // Chapter cards
+  const cols=5,cw=130,ch=54,gap=8;
+  const startX=(W-cols*(cw+gap)+gap)/2;
+  CHAPTERS.forEach((c,i)=>{
+    const col=i%cols,row=Math.floor(i/cols);
+    const cx2=startX+col*(cw+gap),cy2=145+row*(ch+gap);
+    const hover=G.menuChapter===i;
+    cx.fillStyle=hover?'#1a3a6a':'#0d1f3c';
+    roundRect(cx2,cy2,cw,ch,8);cx.fill();
+    cx.strokeStyle=hover?'#4488ff':'#223355';cx.lineWidth=2;
+    roundRect(cx2,cy2,cw,ch,8);cx.stroke();
+    cx.fillStyle=hover?'#88ccff':'#5577aa';
+    cx.font='bold 12px Segoe UI';cx.textAlign='center';cx.textBaseline='top';
+    cx.fillText(`${i+1}. ${c.title}`,cx2+cw/2,cy2+7);
+    cx.fillStyle='#aaddff';cx.font='11px Segoe UI';cx.textBaseline='middle';
+    cx.fillText(c.fa,cx2+cw/2,cy2+35);
+  });
+
+  // Start button
+  const bw=240,bh=50,bx=(W-bw)/2,by=295;
+  cx.fillStyle='#1a5a1a';roundRect(bx,by,bw,bh,12);cx.fill();
+  cx.strokeStyle='#44ff88';cx.lineWidth=2;roundRect(bx,by,bw,bh,12);cx.stroke();
+  cx.fillStyle='#88ffaa';cx.font='bold 20px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('▶  شروع بازی',W/2,by+bh/2);
+
+  // High score
+  if(G.best>0){
+    cx.fillStyle='#ffdd44';cx.font='14px Segoe UI';cx.textBaseline='bottom';
+    cx.fillText(`بهترین: ${G.best}`,W/2,H-8);
+  }
+  cx.fillStyle='#445566';cx.font='12px Segoe UI';cx.textBaseline='bottom';
+  cx.fillText('SPACE / Enter یا کلیک برای شروع',W/2,G.best>0?H-26:H-8);
+}
+
+// ─── LEVEL UP SCREEN ─────────────────────────────────────────────────────────
+function drawLevelUp(){
+  cx.fillStyle='rgba(0,0,20,0.7)';cx.fillRect(0,0,W,H);
+  const t=G.luTimer;
+  cx.shadowColor='#ffdd44';cx.shadowBlur=30;
+  cx.fillStyle='#ffdd44';cx.font='bold 40px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('🎉 فصل کامل شد!',W/2,H/2-60);
+  cx.shadowBlur=0;
+  cx.fillStyle='#88ffaa';cx.font='22px Segoe UI';
+  cx.fillText(chapterData().fa+' ✓',W/2,H/2-10);
+  if(G.ch<9){
+    cx.fillStyle='#aaccff';cx.font='18px Segoe UI';
+    cx.fillText('فصل بعدی: '+CHAPTERS[G.ch+1].fa,W/2,H/2+30);
+  }
+  cx.fillStyle='rgba(255,220,68,0.6)';cx.font='14px Segoe UI';cx.textBaseline='bottom';
+  if(t<180)cx.fillText('ادامه...',W/2,H-15);
+}
+
+// ─── GAME OVER ────────────────────────────────────────────────────────────────
+function drawGameOver(){
+  cx.fillStyle='rgba(0,0,0,0.75)';cx.fillRect(0,0,W,H);
+  cx.fillStyle='#ff4444';cx.font='bold 44px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('Game Over',W/2,H/2-60);
+  cx.fillStyle='#ffaa44';cx.font='20px Segoe UI';
+  cx.fillText(`امتیاز: ${G.score}`,W/2,H/2-15);
+  if(G.score>=G.best&&G.score>0){
+    cx.fillStyle='#ffdd44';cx.font='16px Segoe UI';
+    cx.fillText('🏆 رکورد جدید!',W/2,H/2+20);
+  }
+  cx.fillStyle='#88aaff';cx.font='16px Segoe UI';
+  cx.fillText(`فصل رسیدی: ${G.ch+1} از 10`,W/2,H/2+50);
+  cx.fillStyle='#66ff88';cx.font='15px Segoe UI';cx.textBaseline='bottom';
+  cx.fillText('SPACE / کلیک برای دوباره',W/2,H-20);
+}
+
+// ─── COMPLETE ────────────────────────────────────────────────────────────────
+function drawComplete(){
+  cx.fillStyle='rgba(0,10,0,0.8)';cx.fillRect(0,0,W,H);
+  cx.shadowColor='#ffdd44';cx.shadowBlur=40;
+  cx.fillStyle='#ffdd44';cx.font='bold 42px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('🏆 تبریک! گرامر کامل!',W/2,H/2-70);
+  cx.shadowBlur=0;
+  cx.fillStyle='#88ffaa';cx.font='20px Segoe UI';
+  cx.fillText('تمام ۱۰ فصل گرامر انگلیسی را یاد گرفتی!',W/2,H/2-25);
+  cx.fillStyle='#ffdd44';cx.font='26px Segoe UI';
+  cx.fillText(`امتیاز نهایی: ${G.score}`,W/2,H/2+20);
+  cx.fillStyle='#aaccff';cx.font='15px Segoe UI';
+  cx.fillText('SPACE / کلیک برای بازی دوباره',W/2,H/2+70);
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function roundRect(x,y,w,h,r){
+  cx.beginPath();
+  cx.moveTo(x+r,y);cx.lineTo(x+w-r,y);cx.arcTo(x+w,y,x+w,y+r,r);
+  cx.lineTo(x+w,y+h-r);cx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  cx.lineTo(x+r,y+h);cx.arcTo(x,y+h,x,y+h-r,r);
+  cx.lineTo(x,y+r);cx.arcTo(x,y,x+r,y,r);
+  cx.closePath();
+}
+
+// ─── PHYSICS ─────────────────────────────────────────────────────────────────
+function updatePlayer(){
+  const p=G.p;
+  p.vy+=0.55; // gravity
+  p.y+=p.vy;
+  if(p.y>=G.GY){p.y=G.GY;p.vy=0;p.ground=true;}
+  else p.ground=false;
+
+  // Running animation
+  if(p.ground){
+    p.atimer++;
+    if(p.atimer>8){p.atimer=0;p.anim=1-p.anim;
+      if(G.frame%16===0)sndStep();
+    }
+  }
+
+  if(p.inv>0)p.inv--;
+  if(p.hurt>0)p.hurt--;
+  if(p.cel>0)p.cel--;
+}
+
+function jump(){
+  const p=G.p;
+  if(p.ground){
+    p.vy=-13;p.ground=false;
+    sndJump();
+    spawnParticles(p.x,G.GY,'#aaddff',6);
+  }
+}
+
+function updateObs(){
+  G.obs.forEach(o=>{o.x-=G.spd;});
+  G.obs=G.obs.filter(o=>o.x>-100);
+
+  G.nextObs--;
+  if(G.nextObs<=0){
+    G.obs.push({x:W+40,y:G.GY-70,w:60,h:70});
+    G.nextObs=200+Math.floor(Math.random()*160);
+  }
+
+  // Trigger question when obstacle is at x≈420
+  if(G.st===ST.PLAYING){
+    const trig=G.obs.find(o=>o.x<440&&o.x>390&&!o.triggered);
+    if(trig){
+      trig.triggered=true;
+      G.st=ST.QUESTION;
+      G.curQ=currentQ();
+      G.fb=null;
+    }
+  }
+
+  // Collision with player (hurt)
+  if(G.st===ST.PLAYING){
+    const p=G.p;
+    G.obs.forEach(o=>{
+      if(p.inv===0&&p.x+p.w/2-10>o.x&&p.x-p.w/2+10<o.x+o.w&&p.y>o.y&&p.y-p.h<o.y+o.h){
+        p.inv=90;p.hurt=30;
+        G.lives--;G.combo=0;
+        spawnParticles(p.x,p.y-p.h/2,'#ff4444',14);
+        sndWrong();
+        if(G.lives<=0){G.best=Math.max(G.best,G.score);G.st=ST.GAMEOVER;}
+      }
+    });
+  }
+}
+
+function updateWorld(){
+  G.bx-=G.spd*0.1;
+  G.cx2-=G.spd*0.3;
+  G.hx-=G.spd*0.7;
+}
+
+// ─── ANSWER ──────────────────────────────────────────────────────────────────
+function answerQ(sel){
+  if(G.st!==ST.QUESTION||G.fb)return;
+  const q=G.curQ;
+  const correct=sel===q.a;
+  G.fb={sel,correct};
+  if(correct){
+    sndCorrect();
+    G.combo++;
+    G.score+=10+(G.combo>1?(G.combo-1)*5:0);
+    G.p.cel=60;
+    spawnParticles(W/2,160,'#ffdd44',20);
+    spawnParticles(W/2,160,'#88ffaa',15);
+  } else {
+    sndWrong();
+    G.combo=0;
+    G.lives--;
+    G.p.hurt=40;
+    spawnParticles(G.p.x,G.p.y-G.p.h/2,'#ff4444',16);
+    if(G.lives<=0){
+      setTimeout(()=>{G.best=Math.max(G.best,G.score);G.st=ST.GAMEOVER;},1200);
+    }
+  }
+  G.st=ST.FEEDBACK;
+  G.fbTimer=correct?80:120;
+}
+
+// ─── INIT / RESET ─────────────────────────────────────────────────────────────
+function startGame(ch=0){
+  G.st=ST.PLAYING;
+  G.ch=ch;G.qi=0;G.score=0;G.lives=3;G.combo=0;
+  G.spd=4.5;
+  G.obs=[];G.parts=[];G.nextObs=220;
+  G.p.x=120;G.p.y=G.GY;G.p.vy=0;G.p.ground=true;G.p.inv=0;G.p.hurt=0;G.p.cel=0;
+  G.frame=0;
+}
+
+// ─── MAIN LOOP ───────────────────────────────────────────────────────────────
+function loop(){
+  G.frame++;
+  cx.clearRect(0,0,W,H);
+  drawBG();
+
+  if(G.st===ST.MENU){
+    drawPlayer();
+    drawMenu();
+    updateWorld();
+    // Idle player bounce
+    G.p.x=120;G.p.y=G.GY;
+    requestAnimationFrame(loop);return;
+  }
+
+  if(G.st===ST.PLAYING||G.st===ST.QUESTION||G.st===ST.FEEDBACK){
+    updateWorld();
+    updateObs();
+    if(G.st===ST.PLAYING)updatePlayer();
+    updateParticles();
+    drawObs();
+    drawPlayer();
+    drawParticles();
+    drawHUD();
+    if(G.st===ST.QUESTION||G.st===ST.FEEDBACK)drawQuestion();
+
+    if(G.st===ST.FEEDBACK){
+      G.fbTimer--;
+      if(G.fbTimer<=0){
+        if(G.lives>0){
+          G.st=ST.PLAYING;
+          // Remove triggered obstacle
+          G.obs=G.obs.filter(o=>!o.triggered);
+          if(G.fb.correct){
+            G.qi++;
+            if(G.qi>=10){
+              G.spd=Math.min(8,G.spd+0.4);
+              if(G.ch>=9){G.best=Math.max(G.best,G.score);G.st=ST.COMPLETE;}
+              else{G.st=ST.LEVELUP;G.luTimer=240;sndLevelUp();}
+            }
+          }
+          G.curQ=null;G.fb=null;
+        }
+      }
+    }
+  }
+
+  if(G.st===ST.LEVELUP){
+    updateWorld();
+    drawPlayer();
+    drawHUD();
+    drawLevelUp();
+    updateParticles();drawParticles();
+    G.luTimer--;
+    if(G.luTimer<=0){G.ch++;G.qi=0;G.st=ST.PLAYING;G.obs=[];G.nextObs=250;}
+    if((G.frame%15===0)&&Math.random()<0.4)
+      spawnParticles(Math.random()*W,Math.random()*H/2,['#ffdd44','#88ffaa','#88aaff'][Math.floor(Math.random()*3)],8);
+  }
+
+  if(G.st===ST.GAMEOVER){drawPlayer();drawGameOver();drawParticles();}
+  if(G.st===ST.COMPLETE){drawPlayer();drawComplete();
+    if(G.frame%10===0)spawnParticles(Math.random()*W,Math.random()*200,'#ffdd44',6);}
+
+  requestAnimationFrame(loop);
+}
+
+// ─── INPUT ───────────────────────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  initAudio();
+  const k=e.code||e.key;
+  if(G.st===ST.MENU){
+    if(k==='Space'||k==='Enter'||k==='ArrowRight'){e.preventDefault();startGame();}
+    return;
+  }
+  if(G.st===ST.GAMEOVER||G.st===ST.COMPLETE){
+    if(k==='Space'||k==='Enter'){e.preventDefault();G.st=ST.MENU;}
+    return;
+  }
+  if(G.st===ST.PLAYING){
+    if(k==='Space'||k==='ArrowUp'||k==='KeyW'){e.preventDefault();jump();}
+  }
+  if(G.st===ST.QUESTION||G.st===ST.FEEDBACK){
+    if(k==='Digit1'||k==='Numpad1'||k==='KeyA')answerQ(0);
+    if(k==='Digit2'||k==='Numpad2'||k==='KeyS')answerQ(1);
+    if(k==='Digit3'||k==='Numpad3'||k==='KeyD')answerQ(2);
+  }
+});
+
+cv.addEventListener('click',e=>{
+  initAudio();
+  const rect=cv.getBoundingClientRect();
+  const scaleX=W/rect.width,scaleY=H/rect.height;
+  const mx=(e.clientX-rect.left)*scaleX;
+  const my=(e.clientY-rect.top)*scaleY;
+
+  if(G.st===ST.MENU){
+    // Check chapter cards
+    const cols=5,cw=130,ch=54,gap=8;
+    const startX=(W-cols*(cw+gap)+gap)/2;
+    for(let i=0;i<CHAPTERS.length;i++){
+      const col=i%cols,row=Math.floor(i/cols);
+      const cx2=startX+col*(cw+gap),cy2=145+row*(ch+gap);
+      if(mx>cx2&&mx<cx2+cw&&my>cy2&&my<cy2+ch){startGame(i);return;}
+    }
+    // Start button
+    if(mx>(W-240)/2&&mx<(W+240)/2&&my>295&&my<345)startGame();
+    return;
+  }
+  if(G.st===ST.GAMEOVER||G.st===ST.COMPLETE){G.st=ST.MENU;return;}
+  if(G.st===ST.PLAYING){jump();return;}
+  if(G.st===ST.QUESTION||G.st===ST.FEEDBACK){
+    const q=G.curQ;if(!q)return;
+    const ow=170,oh=40,gap=20;
+    const startX2=(W-(ow*3+gap*2))/2;
+    const cy2=20,ch2=200;
+    for(let i=0;i<3;i++){
+      const ox=startX2+i*(ow+gap),oy=cy2+130;
+      if(mx>ox&&mx<ox+ow&&my>oy&&my<oy+oh)answerQ(i);
+    }
+  }
+});
+
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  initAudio();
+  const t=e.touches[0];
+  const rect=cv.getBoundingClientRect();
+  const scaleX=W/rect.width,scaleY=H/rect.height;
+  const mx=(t.clientX-rect.left)*scaleX;
+  const my=(t.clientY-rect.top)*scaleY;
+
+  if(G.st===ST.MENU){cv.dispatchEvent(new MouseEvent('click',{clientX:t.clientX,clientY:t.clientY}));return;}
+  if(G.st===ST.GAMEOVER||G.st===ST.COMPLETE){G.st=ST.MENU;return;}
+  if(G.st===ST.PLAYING){jump();return;}
+  if(G.st===ST.QUESTION||G.st===ST.FEEDBACK){
+    const q=G.curQ;if(!q)return;
+    const ow=170,oh=40,gap=20;
+    const startX=(W-(ow*3+gap*2))/2;
+    const cy2=20;
+    for(let i=0;i<3;i++){
+      const ox=startX+i*(ow+gap),oy=cy2+130;
+      if(mx>ox&&mx<ox+ow&&my>oy&&my<oy+oh)answerQ(i);
+    }
+  }
+},{passive:false});
+
+// Mouse hover for menu
+cv.addEventListener('mousemove',e=>{
+  if(G.st!==ST.MENU)return;
+  const rect=cv.getBoundingClientRect();
+  const scaleX=W/rect.width;
+  const scaleY=H/rect.height;
+  const mx=(e.clientX-rect.left)*scaleX;
+  const my=(e.clientY-rect.top)*scaleY;
+  const cols=5,cw=130,ch=54,gap=8;
+  const startX=(W-cols*(cw+gap)+gap)/2;
+  G.menuChapter=-1;
+  for(let i=0;i<CHAPTERS.length;i++){
+    const col=i%cols,row=Math.floor(i/cols);
+    const cx2=startX+col*(cw+gap),cy2=145+row*(ch+gap);
+    if(mx>cx2&&mx<cx2+cw&&my>cy2&&my<cy2+ch){G.menuChapter=i;break;}
+  }
+});
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+G.p.x=120;G.p.y=G.GY;
+loop();
+</script>
+</body>
+</html>
